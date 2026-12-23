@@ -361,24 +361,45 @@ int dkQueueAcquireImage(DkQueue obj, DkSwapchain swapchain)
 
 void dkQueuePresentImage(DkQueue obj, DkSwapchain swapchain, int imageSlot)
 {
-	DK_ENTRYPOINT(obj);
-	DK_DEBUG_BAD_INPUT(imageSlot < 0 || (unsigned)imageSlot >= swapchain->getNumImages(), "image slot out of bounds");
-	if (obj->isInErrorState())
-		DK_ERROR(DkResult_Fail, "attempted to present image using a queue in error state");
+    DK_WARNING("[PRESENT] entry: slot=%d", imageSlot);
 
-	DkImage const* image = swapchain->getImage(imageSlot);
-	if (image->m_flags & DkImageFlags_HwCompression)
-	{
-		DK_DEBUG_BAD_STATE(!obj->hasGraphics(), "attempted to present image with hardware compression using a non-Graphics-capable queue");
-		obj->decompressSurface(image);
-	}
+    DK_DEBUG_BAD_INPUT(imageSlot < 0 || (unsigned)imageSlot >= swapchain->getNumImages(), "image slot out of bounds");
 
-	DkFence fence;
-	obj->signalFence(fence, true);
-	obj->flush();
-	if (fence.m_type == DkFence::Internal)
-		fence.m_internal.m_fence = obj->getSubmitFence();
-	swapchain->presentImage(imageSlot, fence);
+    if (obj->isInErrorState())
+        DK_ERROR(DkResult_Fail, "attempted to present image using a queue in error state");
+
+    DK_WARNING("[PRESENT] getting image");
+    DkImage const* image = swapchain->getImage(imageSlot);
+    DK_WARNING("[PRESENT] image=%p flags=%x", image, image->m_flags);
+
+    if (image->m_flags & DkImageFlags_HwCompression)
+    {
+        DK_WARNING("[PRESENT] decompressing surface");
+        DK_DEBUG_BAD_STATE(!obj->hasGraphics(), "attempted to present image with hardware compression using a non-Graphics-capable queue");
+        obj->decompressSurface(image);
+        DK_WARNING("[PRESENT] decompression returned");
+    }
+
+    DkFence fence;
+
+    DK_WARNING("[PRESENT] signalFence");
+    obj->signalFence(fence, true);
+    DK_WARNING("[PRESENT] signalFence returned: type=%u", fence.m_type);
+
+    DK_WARNING("[PRESENT] flush");
+    obj->flush();
+    DK_WARNING("[PRESENT] flush returned");
+
+    if (fence.m_type == DkFence::Internal)
+    {
+        DK_WARNING("[PRESENT] getSubmitFence");
+        fence.m_internal.m_fence = obj->getSubmitFence();
+        DK_WARNING("[PRESENT] getSubmitFence returned");
+    }
+
+    DK_WARNING("[PRESENT] swapchain presentImage");
+    swapchain->presentImage(imageSlot, fence);
+    DK_WARNING("[PRESENT] presentImage returned");
 }
 
 //-----------------------------------------------------------------------------
